@@ -146,13 +146,13 @@ EOF
     printf 'claude setup-token: missing (~/.config/brain/claude.env)\n'
   fi
   printf 'auth warnings in nightly logs, last 7 days: '
-  { find "$DATA/runs" -maxdepth 1 -name 'nightly-*.log' -mtime -7 -exec grep -hE 'sign-in can end|setup-token|auth login|401|Unauthorized' {} + 2>/dev/null | sort -u | tail -3; } || true
+  { find "$DATA/runs" -maxdepth 1 -name 'nightly-*.log' -mtime -7 -exec grep -hE 'sign-in can end|setup-token|auth login|Codex token|401|Unauthorized' {} + 2>/dev/null | sort -u | tail -3; } || true
   printf '\nopen issues: '
   gh issue list --state open --json title -q '[.[].title] | join("; ")' 2>/dev/null || echo unknown
   endsection
 
   section "Hindsight session-hook settings"
-  grep -E '"autoInject"|"injectTimeoutMs"' "$HOME/.hindsight/coding-agents/settings.json" "$REPO/infra/hindsight/coding-agent.json" 2>/dev/null || true
+  grep -E '"autoInject"|"injectTimeoutMs"' "$HOME/.hindsight/coding-agent.json" "$REPO/infra/hindsight/coding-agent.json" 2>/dev/null || true
   endsection
 }
 

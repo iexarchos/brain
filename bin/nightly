@@ -137,14 +137,15 @@ if e and dt.datetime.fromisoformat(e.replace("Z", "+00:00")) - dt.datetime.now(d
 }
 [ $DRY -eq 0 ] && claude_auth_check
 
-# Codex (ChatGPT login) should renew its token on any run once it is ~8 days old, and the weekly
-# review's keepalive runs it at least weekly. A token unrenewed for 14+ days means that isn't happening.
+# Codex (ChatGPT login) renews its token on the first run after it expires (10 days), and the weekly
+# review's keepalive runs it at least weekly, so a healthy token is at most ~17 days old.
+# Unrenewed for 18+ days means that isn't happening.
 codex_auth_check() {
   local last age
   last="$(python3 -c 'import json,os; print(json.load(open(os.path.expanduser("~/.codex/auth.json"))).get("last_refresh") or "")' 2>/dev/null)" || true
   [ -n "$last" ] || return 0
   age=$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 86400 )) || return 0
-  if [ "$age" -ge 14 ]; then
+  if [ "$age" -ge 18 ]; then
     echo "nightly: WARNING Codex token not renewed since ${last:0:10} ($age days)" >&2
     warnings+=("Codex token not renewed since ${last:0:10} ($age days); run 'codex login' over SSH")
   fi
