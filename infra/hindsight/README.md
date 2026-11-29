@@ -23,7 +23,7 @@ the host's swap. A 1.2 GB swap cap was too tight: it got OOM-killed during start
 ```bash
 mkdir -p ~/hindsight && cd ~/hindsight
 cp ~/brain/infra/hindsight/{hindsight.env,run.sh} . && chmod +x run.sh
-uv venv .venv && uv pip install --python .venv/bin/python "hindsight-api-slim[local-onnx,embedded-db]==1.2.3"
+uv venv .venv && uv pip install --python .venv/bin/python "hindsight-api-slim[local-onnx,embedded-db]==1.3.0"
 sudo loginctl enable-linger brain
 sudo mkdir -p /etc/systemd/logind.conf.d
 printf '[Login]\nRemoveIPC=no\n' | sudo tee /etc/systemd/logind.conf.d/no-removeipc.conf
