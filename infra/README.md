@@ -148,10 +148,10 @@ gh release download v$v -R AsamK/signal-cli -p "signal-cli-$v-Linux-native.tar.g
 gpg --verify signal-cli-$v-Linux-native.tar.gz.asc      # "Good signature from AsamK"
 mkdir -p ~/.local/opt/signal-cli-$v && tar -xzf signal-cli-$v-Linux-native.tar.gz -C ~/.local/opt/signal-cli-$v
 ln -sfn ~/.local/opt/signal-cli-$v/signal-cli ~/.local/bin/signal-cli
-sudo cp ~/brain/infra/brain-signal{,-bridge}.service /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo cp ~/brain/infra/brain-signal{,-bridge,-media-clean}.service ~/brain/infra/brain-signal-media-clean.timer /etc/systemd/system/ && sudo systemctl daemon-reload
 ```
 
-Then register the number, write `~/.config/brain/signal.env` (mode 600) and enable both units,
+Then register the number, write `~/.config/brain/signal.env` (mode 600) and enable the units,
 as in the README's [Signal section](../README.md#4-signal-phone). Signal data (account keys,
 linked groups) lives in `~/.local/share/signal-cli` and is not backed up: on a new host,
 re-register the number and recreate the topic groups.

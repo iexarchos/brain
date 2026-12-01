@@ -294,6 +294,11 @@ messages and answers only the owner, ignoring everyone else.
   `/new` and `/private` reset only the chat they are sent in.
 - Messages are handled **one at a time** across all chats: each run takes a few hundred MB,
   and parallel runs would push the 1 GB host into swap.
+- **Attachments**: the owner's photos and PDFs are moved to `~/.local/state/brain/media` under
+  generated names (type checked by content, 10 MB limit), read by Claude, and deleted after the
+  turn. signal-cli downloads files before the bridge can check the sender, so files from anyone
+  else are deleted unopened. The bridge clears leftovers at startup, and
+  `brain-signal-media-clean.timer` deletes anything over a day old once a week.
 
 ## Design decisions
 
