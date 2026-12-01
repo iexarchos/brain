@@ -1,5 +1,6 @@
 [Unit]
 Description=brain cleanup: delete temporary and superseded files
+After=network-online.target
 
 [Service]
 Type=oneshot
@@ -7,4 +8,6 @@ User=brain
 WorkingDirectory=/home/brain/brain
 ExecStart=/home/brain/brain/bin/cleanup
 TimeoutStartSec=25min
+# Time to report a timeout as an issue before systemd kills the script; children (npm, uv) go too.
+TimeoutStopSec=4min
 Nice=10

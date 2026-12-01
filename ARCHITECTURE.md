@@ -307,7 +307,8 @@ files: leftover Signal media, old Claude Code versions, dead Hindsight temp dire
 old MCP logs, old npx copies of the memory plugin, old job and council output in `data/runs/`,
 and the npm and uv caches. It only touches the targets listed in the script, skips anything a
 running process uses, and never removes imports or exports. `bin/cleanup --dry-run` lists what it
-would delete; results go to `journalctl -u brain-cleanup`.
+would delete; results go to `journalctl -u brain-cleanup`, and a failed run opens
+a "Cleanup failed" issue on the data repo.
 
 ## Design decisions
 

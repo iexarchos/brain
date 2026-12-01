@@ -14,11 +14,14 @@ Only the explicit targets below are touched, and nothing a running process is us
   data/runs                 nightly: 30 days; weekly reviews and council runs: 90 days.
                             Anything else there (imports, exports) is kept.
   npm and uv caches         `npm cache clean`, `uv cache prune` (unused entries only)
-Exits 1 if any step failed; the other steps still run.
+Exits 1 if any step failed; the other steps still run. A failed run opens (or comments on) a
+"Cleanup failed" issue on the data repo, since paths can be personal.
 """
+import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -30,6 +33,7 @@ HOME = Path.home()
 TMP = Path(os.environ.get("BRAIN_CLEANUP_TMP", "/tmp"))  # tests point this elsewhere
 DAY = 86400
 NOW = time.time()
+ISSUE = "Cleanup failed"
 DRY = False
 errors = []
 total = 0
@@ -211,6 +215,51 @@ def tool(label, cmd):
         errors.append(f"{label}: {e}")
 
 
+def gh(*args):
+    p = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    if p.returncode:
+        raise OSError(p.stderr.strip()[-300:])
+    return p.stdout
+
+
+def data_repo():
+    """owner/name of the data repo. Never falls back to the engine, which is public."""
+    url = os.environ.get("BRAIN_DATA_REPO")
+    if not url and (DATA / ".git").exists():  # else git would find the engine's .git above it
+        url = subprocess.run(["git", "-C", str(DATA), "remote", "get-url", "origin"],
+                             capture_output=True, text=True).stdout.strip()
+    url = re.sub(r"^(https://github\.com/|git@github\.com:)", "", url or "")
+    return re.sub(r"\.git$", "", url)
+
+
+def alert():
+    """Report the errors as a GitHub issue; trouble doing so is only logged."""
+    body = (f"Run on {time.strftime('%Y-%m-%d')} failed. Full log: `journalctl -u brain-cleanup`.\n\n"
+            "```\n" + "\n".join(errors)[-5000:].replace("```", "\'\'\'") + "\n```\n")
+    try:
+        repo = data_repo()
+        if not repo:
+            raise OSError("data repo unknown")
+        issues = json.loads(gh("issue", "list", "-R", repo, "--state", "open", "--search",
+                               f'in:title "{ISSUE}"', "--json", "number,title"))
+        num = next((i["number"] for i in issues if i["title"] == ISSUE), None)
+        if num:
+            gh("issue", "comment", str(num), "-R", repo, "--body", body)
+        else:
+            gh("issue", "create", "-R", repo, "--title", ISSUE, "--label", "bug", "--body", body)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        print(f"cleanup: could not report the failure to GitHub: {e}", file=sys.stderr)
+
+
+class Stopped(BaseException):
+    """SIGTERM, e.g. systemd's start timeout. Not an Exception, so no step swallows it."""
+
+
+def on_term(*_):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    raise Stopped
+
+
 def main():
     global DRY
     if sys.argv[1:] not in ([], ["--dry-run"]):
@@ -218,6 +267,21 @@ def main():
     DRY = bool(sys.argv[1:])
     os.environ["PATH"] = os.pathsep.join(
         [str(HOME / ".local/bin"), str(HOME / ".npm-global/bin"), os.environ.get("PATH", "")])
+    signal.signal(signal.SIGTERM, on_term)
+    try:
+        clean()
+    except Stopped:
+        errors.append("stopped before finishing (SIGTERM; a timeout, or stopped by hand)")
+    except Exception as e:
+        errors.append(f"crashed: {e!r}")
+    for e in errors:
+        print(f"cleanup: ERROR {e}", file=sys.stderr)
+    if errors and not DRY:
+        alert()
+    sys.exit(bool(errors))
+
+
+def clean():
     used = used_paths()
     free = shutil.disk_usage(HOME).free
     for label, step in (("signal media", signal_media), ("claude versions", claude_versions),
@@ -231,9 +295,6 @@ def main():
     tool("uv cache", ["uv", "cache", "prune"])
     print(f"cleanup: files {mb(total)} {'to free' if DRY else 'freed'}"
           + ("" if DRY else f"; disk gained {mb(shutil.disk_usage(HOME).free - free)}"))
-    for e in errors:
-        print(f"cleanup: ERROR {e}", file=sys.stderr)
-    sys.exit(bool(errors))
 
 
 if __name__ == "__main__":
