@@ -297,8 +297,17 @@ messages and answers only the owner, ignoring everyone else.
 - **Attachments**: the owner's photos and PDFs are moved to `~/.local/state/brain/media` under
   generated names (type checked by content, 10 MB limit), read by Claude, and deleted after the
   turn. signal-cli downloads files before the bridge can check the sender, so files from anyone
-  else are deleted unopened. The bridge clears leftovers at startup, and
-  `brain-signal-media-clean.timer` deletes anything over a day old once a week.
+  else are deleted unopened. The bridge clears leftovers at startup, and the
+  weekly cleanup deletes anything over a day old.
+
+### 8. Weekly cleanup (`bin/cleanup`)
+
+Sundays at 05:00, before the weekly review, `brain-cleanup.timer` deletes temporary and superseded
+files: leftover Signal media, old Claude Code versions, dead Hindsight temp directories (in RAM),
+old MCP logs, old npx copies of the memory plugin, old job and council output in `data/runs/`,
+and the npm and uv caches. It only touches the targets listed in the script, skips anything a
+running process uses, and never removes imports or exports. `bin/cleanup --dry-run` lists what it
+would delete; results go to `journalctl -u brain-cleanup`.
 
 ## Design decisions
 

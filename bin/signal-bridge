@@ -10,7 +10,7 @@ else is ignored (and logged, so the owner's UUID can be found).
 
 Photos and PDFs (with or without a caption) are passed to Claude as file paths and deleted after
 the turn. signal-cli downloads attachments before the bridge sees who sent them, so files from
-anyone else are deleted unopened. brain-signal-media-clean.timer sweeps up anything left over.
+anyone else are deleted unopened. bin/cleanup sweeps up anything left over.
 
 Commands (sent as a Signal message; they act on the chat they are sent in):
   /new       start a new conversation

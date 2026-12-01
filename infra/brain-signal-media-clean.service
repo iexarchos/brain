@@ -1,9 +1,0 @@
-[Unit]
-Description=brain Signal media cleanup: delete leftover attachments older than a day
-
-[Service]
-Type=oneshot
-User=brain
-UMask=0077
-ExecStartPre=/usr/bin/mkdir -p /home/brain/.local/share/signal-cli/attachments /home/brain/.local/state/brain/media
-ExecStart=/usr/bin/find /home/brain/.local/share/signal-cli/attachments /home/brain/.local/state/brain/media -mindepth 1 -type f -mmin +1440 -delete

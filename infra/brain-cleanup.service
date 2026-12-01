@@ -1,0 +1,10 @@
+[Unit]
+Description=brain cleanup: delete temporary and superseded files
+
+[Service]
+Type=oneshot
+User=brain
+WorkingDirectory=/home/brain/brain
+ExecStart=/home/brain/brain/bin/cleanup
+TimeoutStartSec=25min
+Nice=10

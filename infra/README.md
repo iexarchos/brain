@@ -137,6 +137,14 @@ sudo systemctl daemon-reload && sudo systemctl enable --now brain-weekly-review.
 ~/brain/bin/weekly-review --dry-run    # prints the host facts the review is based on
 ```
 
+## 5c. Weekly cleanup
+
+```bash
+sudo cp ~/brain/infra/brain-cleanup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now brain-cleanup.timer
+~/brain/bin/cleanup --dry-run    # lists what it would delete
+```
+
 ## 6. Signal bridge
 
 Install the native signal-cli build (signing key: AsamK, `FA10826A74907F9EC6BBB7FC2BA2CD21B5B09570`):
@@ -148,10 +156,10 @@ gh release download v$v -R AsamK/signal-cli -p "signal-cli-$v-Linux-native.tar.g
 gpg --verify signal-cli-$v-Linux-native.tar.gz.asc      # "Good signature from AsamK"
 mkdir -p ~/.local/opt/signal-cli-$v && tar -xzf signal-cli-$v-Linux-native.tar.gz -C ~/.local/opt/signal-cli-$v
 ln -sfn ~/.local/opt/signal-cli-$v/signal-cli ~/.local/bin/signal-cli
-sudo cp ~/brain/infra/brain-signal{,-bridge,-media-clean}.service ~/brain/infra/brain-signal-media-clean.timer /etc/systemd/system/ && sudo systemctl daemon-reload
+sudo cp ~/brain/infra/brain-signal{,-bridge}.service /etc/systemd/system/ && sudo systemctl daemon-reload
 ```
 
-Then register the number, write `~/.config/brain/signal.env` (mode 600) and enable the units,
+Then register the number, write `~/.config/brain/signal.env` (mode 600) and enable both units,
 as in the README's [Signal section](../README.md#4-signal-phone). Signal data (account keys,
 linked groups) lives in `~/.local/share/signal-cli` and is not backed up: on a new host,
 re-register the number and recreate the topic groups.
@@ -160,7 +168,7 @@ re-register the number and recreate the topic groups.
 
 ```bash
 systemctl is-active hindsight brain-signal brain-signal-bridge fail2ban ufw ssh.socket
-systemctl list-timers brain-nightly.timer brain-weekly-review.timer
+systemctl list-timers brain-nightly.timer brain-weekly-review.timer brain-cleanup.timer
 sudo ufw status && sudo fail2ban-client status sshd
 ```
 

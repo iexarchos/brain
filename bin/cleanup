@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""cleanup — delete temporary and superseded files on the host (brain-cleanup.timer, weekly).
+
+  cleanup            delete, and print what was removed
+  cleanup --dry-run  print what would be removed; change nothing
+
+Only the explicit targets below are touched, and nothing a running process is using:
+  Signal media              files over 1 day old (the bridge deletes them after each turn)
+  Claude Code versions      all but the newest two, the current one and any running one
+  Hindsight's Claude dirs   /tmp/hindsight-claude-code-*, from before the running Hindsight
+                            started and idle for a day
+  Claude MCP logs           over 30 days old
+  npx copies of the memory plugin   all but the newest, if over 30 days old
+  data/runs                 nightly: 30 days; weekly reviews and council runs: 90 days.
+                            Anything else there (imports, exports) is kept.
+  npm and uv caches         `npm cache clean`, `uv cache prune` (unused entries only)
+Exits 1 if any step failed; the other steps still run.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from brainenv import DATA
+
+HOME = Path.home()
+TMP = Path(os.environ.get("BRAIN_CLEANUP_TMP", "/tmp"))  # tests point this elsewhere
+DAY = 86400
+NOW = time.time()
+DRY = False
+errors = []
+total = 0
+
+
+def newest(path):
+    """Latest modification time of anything at or under path."""
+    latest = os.lstat(path).st_mtime
+    if path.is_dir() and not path.is_symlink():
+        for d, dirs, files in os.walk(path):
+            for n in dirs + files:
+                try:
+                    latest = max(latest, os.lstat(os.path.join(d, n)).st_mtime)
+                except FileNotFoundError:
+                    pass
+    return latest
+
+
+def older(path, days):
+    return NOW - newest(path) > days * DAY
+
+
+def size(path):
+    """Disk space freed by deleting path (hard-linked files free nothing)."""
+    def one(p):
+        s = os.lstat(p)
+        return s.st_blocks * 512 if s.st_nlink == 1 or os.path.isdir(p) else 0
+    n = one(path)
+    if path.is_dir() and not path.is_symlink():
+        for d, dirs, files in os.walk(path):
+            for f in dirs + files:
+                try:
+                    n += one(os.path.join(d, f))
+                except FileNotFoundError:
+                    pass
+    return n
+
+
+def used_paths():
+    """Executables, working directories, open files, mapped files and config dirs of our processes."""
+    used = set()
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit():
+            continue
+        links = [p / "exe", p / "cwd"]
+        try:
+            links += list((p / "fd").iterdir())
+            used.update(line.split(None, 5)[5] for line in (p / "maps").read_text().splitlines()
+                        if len(line.split(None, 5)) == 6)
+            used.update(v.split("=", 1)[1] for v in (p / "environ").read_text(errors="replace").split("\0")
+                        if v.startswith("CLAUDE_CONFIG_DIR="))
+        except OSError:
+            pass  # another user's process, or it just exited
+        for link in links:
+            try:
+                used.add(os.readlink(link))
+            except OSError:
+                pass
+    return used
+
+
+def mb(n):
+    return f"{n / 2**20:.1f} MB"
+
+
+def remove(label, paths, used, each=True):
+    global total
+    count = freed = 0
+    for p in sorted(paths):
+        try:
+            real = str(p)
+            if any(u == real or u.startswith(real + "/") for u in used):
+                print(f"{label}: in use, kept {p}")
+                continue
+            n = size(p)
+            if not DRY:
+                if p.is_dir() and not p.is_symlink():
+                    shutil.rmtree(p)
+                else:
+                    p.unlink()
+            total += n
+            count, freed = count + 1, freed + n
+            if each:
+                print(f"{label}: {'would remove' if DRY else 'removed'} {p} ({mb(n)})")
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            errors.append(f"{label}: {p}: {e}")
+    if count and not each:
+        print(f"{label}: {'would remove' if DRY else 'removed'} {count} files ({mb(freed)})")
+
+
+def listdir(d):
+    """Entries of a directory; nothing if it is missing or a symlink."""
+    return list(d.iterdir()) if d.is_dir() and not d.is_symlink() else []
+
+
+def signal_media():
+    for d in (HOME / ".local/share/signal-cli/attachments", HOME / ".local/state/brain/media"):
+        yield from (p for p in listdir(d) if not p.is_dir() and older(p, 1))
+
+
+def claude_versions():
+    d = HOME / ".local/share/claude/versions"
+    vs = [p for p in listdir(d) if re.fullmatch(r"\d+(\.\d+){2}", p.name) and not p.is_symlink()]
+    vs.sort(key=lambda p: [int(x) for x in p.name.split(".")])
+    current = (HOME / ".local/bin/claude").resolve()
+    return [p for p in vs[:-2] if p.resolve() != current]
+
+
+def hindsight_start():
+    """When the running Hindsight service started (epoch seconds), or None."""
+    if "BRAIN_CLEANUP_HINDSIGHT_START" in os.environ:  # tests
+        return float(os.environ["BRAIN_CLEANUP_HINDSIGHT_START"] or 0) or None
+    pid = subprocess.run(["systemctl", "show", "hindsight", "-p", "MainPID", "--value"],
+                         capture_output=True, text=True, timeout=30).stdout.strip()
+    if not pid or pid == "0":
+        return None
+    ticks = int(Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+    boot = next(int(x.split()[1]) for x in Path("/proc/stat").read_text().splitlines() if x.startswith("btime"))
+    return boot + ticks / os.sysconf("SC_CLK_TCK")
+
+
+def hindsight_tmp():
+    start = hindsight_start()
+    if not start:
+        return  # can't tell which directory is live
+    for p in listdir(TMP):
+        if not re.fullmatch(r"hindsight-claude-code-[a-z0-9_]{8}", p.name) or p.is_symlink():
+            continue
+        if p.stat().st_uid != os.getuid():
+            continue
+        born = float(subprocess.run(["stat", "-c", "%W", str(p)], capture_output=True, text=True).stdout or 0)
+        if 0 < born < start and older(p, 1):
+            yield p
+
+
+def mcp_logs():
+    root = HOME / ".cache/claude-cli-nodejs"
+    for d, _, files in os.walk(root):
+        yield from (Path(d, f) for f in files if older(Path(d, f), 30))
+
+
+def npx_copies():
+    copies = []
+    for p in listdir(HOME / ".npm/_npx"):
+        try:
+            if "@vectorize-io/hindsight-coding-agents" in (p / "package.json").read_text():
+                copies.append(p)
+        except OSError:
+            pass
+    copies.sort(key=newest)
+    return [p for p in copies[:-1] if older(p, 30)]
+
+
+def runs():
+    rules = ((r"nightly-\d{4}-\d\d-\d\d(\.log)?", 30), (r"weekly-review-\d{4}-\d\d-\d\d", 90),
+             (r"\d{8}-\d{6}-.+", 90), (r"council-\d{8}-\d{6}\.log", 90), (r"council-question-.+\.md", 90))
+    for p in listdir(DATA / "runs"):
+        for rule, days in rules:
+            if re.fullmatch(rule, p.name) and older(p, days):
+                yield p
+
+
+def tool(label, cmd):
+    if DRY:
+        print(f"{label}: would run `{' '.join(cmd)}`")
+        return
+    if not shutil.which(cmd[0]):
+        print(f"{label}: {cmd[0]} not found, skipped")
+        return
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+        if p.returncode:
+            errors.append(f"{label}: exit {p.returncode}: {p.stderr.strip()[-300:]}")
+        else:
+            print(f"{label}: cleaned {' '.join((p.stdout + p.stderr).split())[-200:]}")
+    except (OSError, subprocess.TimeoutExpired) as e:
+        errors.append(f"{label}: {e}")
+
+
+def main():
+    global DRY
+    if sys.argv[1:] not in ([], ["--dry-run"]):
+        sys.exit(__doc__)
+    DRY = bool(sys.argv[1:])
+    os.environ["PATH"] = os.pathsep.join(
+        [str(HOME / ".local/bin"), str(HOME / ".npm-global/bin"), os.environ.get("PATH", "")])
+    used = used_paths()
+    free = shutil.disk_usage(HOME).free
+    for label, step in (("signal media", signal_media), ("claude versions", claude_versions),
+                        ("hindsight tmp", hindsight_tmp), ("mcp logs", mcp_logs),
+                        ("npx", npx_copies), ("runs", runs)):
+        try:
+            remove(label, list(step()), used, each=step is not mcp_logs)
+        except Exception as e:  # one failing step must not stop the rest
+            errors.append(f"{label}: {e!r}")
+    tool("npm cache", ["npm", "cache", "clean", "--force"])
+    tool("uv cache", ["uv", "cache", "prune"])
+    print(f"cleanup: files {mb(total)} {'to free' if DRY else 'freed'}"
+          + ("" if DRY else f"; disk gained {mb(shutil.disk_usage(HOME).free - free)}"))
+    for e in errors:
+        print(f"cleanup: ERROR {e}", file=sys.stderr)
+    sys.exit(bool(errors))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,5 +1,5 @@
 [Unit]
-Description=Run the brain Signal media cleanup weekly
+Description=Run the brain cleanup weekly, before the weekly review
 
 [Timer]
 OnCalendar=Sun *-*-* 05:00:00

@@ -116,8 +116,8 @@ messages are answered. Sessions are in `~/.local/state/brain/signal-session.json
 | `/help` | lists commands |
 
 You can send photos (JPEG, PNG, GIF, WebP) and PDFs up to 10 MB, with or without a caption. Other
-attachments, such as voice messages, are refused. Files are deleted after the turn, and a weekly
-timer sweeps leftovers, but Claude Code's local session transcript keeps its own copy of what it
+attachments, such as voice messages, are refused. Files are deleted after the turn, and the
+weekly cleanup sweeps leftovers, but Claude Code's local session transcript keeps its own copy of what it
 read until Claude Code expires it. `/private` keeps the conversation out of memory, not out of
 that transcript.
 
@@ -136,7 +136,7 @@ signal-cli -a +BRAIN verify 123456
 signal-cli -a +BRAIN updateProfile --given-name brain
 signal-cli -a +BRAIN updateAccount --discoverable-by-number false   # strangers can't look it up
 # set BRAIN_SIGNAL_ACCOUNT and BRAIN_SIGNAL_OWNER in ~/.config/brain/signal.env, then:
-sudo systemctl enable --now brain-signal brain-signal-bridge brain-signal-media-clean.timer
+sudo systemctl enable --now brain-signal brain-signal-bridge
 journalctl -u brain-signal-bridge -f          # logs; ignored senders are logged with their UUID
 ```
 
