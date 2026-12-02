@@ -6,7 +6,7 @@
 #   weekly-review --no-issue   # run the agent and print the report; no issue
 #
 # Steps: gather host facts with plain shell (pinned and observed models, installed vs. latest
-# versions, memory and service health, auth warnings) → Claude, with web access, answers the three
+# versions, memory and service health, auth warnings, telemetry settings) → Claude, with web access, answers the
 # questions in prompts/weekly-review.md against them and last week's report → open an issue
 # "Weekly review: <date>" and close last week's, or comment "no changes" on it. Issues go to the
 # data repo (GH_REPO), since host facts and findings are not for the public engine repo.
@@ -149,6 +149,25 @@ EOF
   { find "$DATA/runs" -maxdepth 1 -name 'nightly-*.log' -mtime -7 -exec grep -hE 'interactive Claude sign-in|setup-token|auth login|Codex token|401|Unauthorized' {} + 2>/dev/null | sort -u | tail -3; } || true
   printf '\nopen issues: '
   gh issue list --state open --json title -q '[.[].title] | join("; ")' 2>/dev/null || echo unknown
+  endsection
+
+  section "Telemetry and data-sharing settings"
+  # Optional telemetry, error reporting and feedback of the CLIs; unset means the CLI default.
+  python3 - <<'EOF' 2>/dev/null || echo "claude: could not read ~/.claude/settings.json"
+import json, os
+keys = ["DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DISABLE_BUG_COMMAND",
+        "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
+        "CLAUDE_CODE_ENABLE_TELEMETRY"]
+env = json.load(open(os.path.expanduser("~/.claude/settings.json"))).get("env", {})
+for k in keys:
+    print(f"claude {k}: settings.json={env.get(k, '(unset)')} shell={os.environ.get(k, '(unset)')}")
+EOF
+  python3 - <<'EOF' 2>/dev/null || echo "codex: could not read ~/.codex/config.toml"
+import os, tomllib
+c = tomllib.load(open(os.path.expanduser("~/.codex/config.toml"), "rb"))
+for t in ("analytics", "feedback", "otel"):
+    print(f"codex [{t}]:", c.get(t, "(unset: CLI default)"))
+EOF
   endsection
 
   section "Hindsight session-hook settings"
