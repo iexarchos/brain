@@ -5,7 +5,7 @@ Private, owner-specific instructions for agents working in the brain repo. The e
 
 ## Owner
 
-The owner is {{OWNER}}. Address them by name.
+The owner is {{OWNER}}.
 
 ## Preferences
 
