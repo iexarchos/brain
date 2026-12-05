@@ -1,5 +1,5 @@
 ---
-type: person   # person | org | topic
+type: person   # person | org
 title: Name
 tags: []
 related: []

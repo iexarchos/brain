@@ -46,8 +46,8 @@ reviews) go to the data repo.
 |---|---|
 | `data/knowledge/` | The knowledge graph. Markdown notes linked with `[[wikilinks]]`. Source of truth. |
 | `data/knowledge/me/` | Facts about the owner: profile, preferences, working style. |
-| `data/knowledge/projects/` | One note per project: goal, status, decisions, open questions. |
-| `data/knowledge/people/`, `orgs/`, `topics/` | Entities that projects and notes link to. |
+| `data/knowledge/areas/` | One note per area of the owner's life (health, finance, travel, …): standing preferences and rules, a "Current goals" section for time-bound plans, decisions, open questions. A large area may split off a sub-note (e.g. serial data). |
+| `data/knowledge/people/`, `orgs/` | People and organizations that recur across areas. |
 | `data/knowledge/journal/` | Dated session logs (`YYYY-MM-DD.md`). Append-only. |
 | `data/archive/` | Archived outputs, e.g. `data/archive/council/` (final council answers). **Not** a knowledge source. |
 | `data/runs/` | Raw outputs of jobs and multi-agent runs. Git-ignored. |
@@ -58,14 +58,17 @@ reviews) go to the data repo.
 
 ## Memory protocol
 
-1. **Read before answering.** For anything about the owner or their projects, first look in
+1. **Read before answering.** For anything about the owner or their life, first look in
    `data/knowledge/` (`rg -i <term> data/knowledge/`, then open the relevant notes and follow
    links). Don't ask the owner for something the knowledge base already answers.
-2. **Write what lasts.** When you learn a durable fact (a preference, a decision, a new
-   project, a person, a changed status), update the relevant note or create one from
-   `data/knowledge/_templates/`. Prefer editing an existing note over creating a near-duplicate.
-3. **Don't write noise.** Skip transient details, things derivable from code or git history,
-   and anything the owner asks you not to keep.
+2. **Write what lasts.** When you learn a durable fact (a preference, a decision, a new goal,
+   a person, a changed status), update the relevant area note or create one from
+   `data/knowledge/_templates/`. Prefer editing an existing note over creating a near-duplicate;
+   a new goal is a "Current goals" entry in its area, not a new note. Delete a goal once it is
+   done or dropped (keep only a lasting lesson, if any).
+3. **Don't write noise.** Skip transient details (an item being shopped for, a one-off
+   question, an errand), things derivable from code or git history, and anything the owner
+   asks you not to keep. Test: would this still matter to an agent in three months?
 4. **Log sessions only when nothing else records them.** Append to
    `data/knowledge/journal/YYYY-MM-DD.md` only for a decision, outcome or open follow-up that has
    no better home. Skip it for chores (updates, fixes, routine maintenance) and for anything
@@ -78,7 +81,7 @@ reviews) go to the data repo.
 
 ```markdown
 ---
-type: project | person | org | topic | me
+type: area | person | org | me
 title: Human-readable title
 tags: [tag1, tag2]
 related: ["[[other-note]]"]

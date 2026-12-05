@@ -92,11 +92,13 @@ The system is split so the design can be shared without the owner's data:
 ### 1. Knowledge graph (`data/knowledge/`), the source of truth
 
 Plain Markdown notes with YAML frontmatter (`type`, `tags`, `related`, `updated`), linked with
-`[[wikilinks]]`. One note per entity: the owner (`me/`), projects, people, organizations,
-topics, plus a dated journal. Being plain text in git, it is human-readable, diffable,
+`[[wikilinks]]`. The owner (`me/`), one note per area of their life (`areas/`: health,
+finance, travel, …, each holding its time-bound goals in a "Current goals" section), recurring
+people and organizations, plus a dated journal. Areas replace a project/topic split, which
+blurred for ongoing pursuits that never finish. Being plain text in git, it is human-readable, diffable,
 reviewable, editable in any editor (or Obsidian), and readable by any model without tooling.
 
-The graph is deliberately **lean and current**: active projects, live interests and durable
+The graph is deliberately **lean and current**: current goals, live interests and durable
 preferences. Historical detail stays in Hindsight, where it can be recalled without cluttering
 the notes. Some data has a **live source** instead of a note: spreadsheets in the owner's cloud
 drive (listed in `data/AGENTS.md`) are authoritative, and notes only point to them.
