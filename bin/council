@@ -53,7 +53,7 @@ ask() {
   case "$model" in
     claude)
       timeout "$TIMEOUT" claude -p "$prompt" \
-        --allowedTools Read Grep Glob WebSearch WebFetch "mcp__hindsight-memory__*" --no-session-persistence < /dev/null > "$out" ;;
+        --allowedTools "Read,Grep,Glob,WebSearch,WebFetch,mcp__hindsight-memory__*" --no-session-persistence < /dev/null > "$out" ;;
     codex)
       timeout "$TIMEOUT" codex exec "$prompt" -C "$REPO" -s read-only \
         --ephemeral --skip-git-repo-check --color never -o "$out" > /dev/null ;;

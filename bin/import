@@ -28,7 +28,7 @@ log="$DATA/runs/import-$LABEL-$today.summary.md"
 echo "import: agent reading $SRC …" >&2
 engine_before="$(git -C "$REPO" status --porcelain)"
 (cd "$REPO" && claude -p "$(render "$REPO/prompts/import.md"; printf '\nToday is %s.\nSource directory: %s\n' "$today" "$SRC")" \
-  --add-dir "$SRC" --allowedTools Read Grep Glob Edit Write \
+  --add-dir "$SRC" --allowedTools "Read,Grep,Glob,Edit,Write" \
   --permission-mode acceptEdits --no-session-persistence < /dev/null > "$log")
 
 if [ "$(git -C "$REPO" status --porcelain)" != "$engine_before" ]; then

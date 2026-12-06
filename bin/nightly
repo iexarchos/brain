@@ -182,7 +182,7 @@ mkdir -p "$run"
 # Run from the engine root, so the agent loads AGENTS.md and data/AGENTS.md.
 engine_before="$(git -C "$REPO" status --porcelain)"
 (cd "$REPO" && claude -p "$(cat "$run/prompt.md")" \
-  --allowedTools Read Grep Glob Edit Write "mcp__hindsight-memory__*" \
+  --allowedTools "Read,Grep,Glob,Edit,Write,mcp__hindsight-memory__*" \
   --permission-mode acceptEdits --no-session-persistence < /dev/null > "$run/summary.md")
 
 # Safety: only data/knowledge/ may change; the engine repo must be untouched.

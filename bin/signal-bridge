@@ -217,7 +217,7 @@ def ask_claude(chat, name, text):
     if name:
         prompt += (f' This chat is the owner\'s Signal group "{name}", with its own conversation '
                    "separate from the other chats; assume questions are about that topic.")
-    cmd = ["claude", "-p", text, "--allowedTools", *TOOLS, "--permission-mode", "acceptEdits",
+    cmd = ["claude", "-p", text, "--allowedTools", ",".join(TOOLS), "--permission-mode", "acceptEdits",
            "--append-system-prompt", prompt]
     cmd += ["--resume", s["id"]] if s["started"] else ["--session-id", s["id"]]
     env = dict(os.environ)

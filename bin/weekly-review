@@ -155,13 +155,17 @@ EOF
   # Optional telemetry, error reporting and feedback of the CLIs; unset means the CLI default.
   python3 - <<'EOF' 2>/dev/null || echo "claude: could not read ~/.claude/settings.json"
 import json, os
-keys = ["DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DISABLE_BUG_COMMAND",
+keys = ["DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DISABLE_FEEDBACK_COMMAND", "DO_NOT_TRACK",
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY",
         "CLAUDE_CODE_ENABLE_TELEMETRY"]
 env = json.load(open(os.path.expanduser("~/.claude/settings.json"))).get("env", {})
 for k in keys:
     print(f"claude {k}: settings.json={env.get(k, '(unset)')} shell={os.environ.get(k, '(unset)')}")
 EOF
+  # Hindsight starts the Claude CLI itself; its unit loads the deployed copy of hindsight.env.
+  printf 'hindsight.env (deployed) DISABLE_*/DO_NOT_TRACK: '
+  { grep -hE '^(DISABLE_|DO_NOT_TRACK)' "$HOME/hindsight/hindsight.env" 2>/dev/null | tr '\n' ' '; } || true
+  echo
   python3 - <<'EOF' 2>/dev/null || echo "codex: could not read ~/.codex/config.toml"
 import os, tomllib
 c = tomllib.load(open(os.path.expanduser("~/.codex/config.toml"), "rb"))
@@ -189,7 +193,7 @@ if [ $MODE = dry ]; then cat "$run/facts.md"; exit 0; fi
 
 echo "weekly-review: asking claude (run dir: ${run#$REPO/})"
 timeout 40m claude -p "$(cat "$run/prompt.md")" \
-  --allowedTools Read Grep Glob WebSearch WebFetch \
+  --allowedTools "Read,Grep,Glob,WebSearch,WebFetch" \
   --effort high --no-session-persistence < /dev/null > "$run/report.md"
 
 [ -s "$run/report.md" ] || { echo "weekly-review: empty report" >&2; exit 1; }
